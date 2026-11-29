@@ -435,6 +435,27 @@ test('maxChunkChars splits overlong lines with exact UTF-8 byte citations', asyn
   }
 });
 
+test('JSON message chunks retain individual content offsets and line ranges', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-json-chunk-citations-'));
+  try {
+    const content = 'first line\nsecond line\nthird line';
+    const source = JSON.stringify({ messages: [{ role: 'user', content }] }, null, 2);
+    await writeFile(path.join(tmp, 'session.json'), source);
+    const manifest = await inspect({ input: tmp, maxChunkLines: 1 });
+
+    assert.equal(manifest.chunks.length, 3);
+    for (const chunk of manifest.chunks) {
+      const raw = Buffer.from(source).subarray(chunk.citation.startOffset, chunk.citation.endOffset).toString('utf8');
+      assert.equal(JSON.parse(`\"${raw}\"`), chunk.text);
+      assert.equal(chunk.citation.startLine, chunk.citation.endLine);
+    }
+    assert.notEqual(manifest.chunks[0]!.citation.startOffset, manifest.chunks[1]!.citation.startOffset);
+    assert.equal((await verifyManifest(manifest)).ok, true);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
 test('valid JSON preserves citations around delimiter-like message content', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-delimiters-'));
   try {
