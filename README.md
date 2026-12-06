@@ -2,9 +2,7 @@
 
 A local-first context manager for agent sessions. It turns transcripts, notes, and tool traces into a deterministic manifest of retrievable chunks with citations back to exact files, line ranges, byte offsets, and hashes.
 
-Citation offsets are zero-based UTF-8 byte ranges `[startOffset, endOffset)`. For plain text and JSON string content, selecting that range recovers the chunk directly (JSON strings require normal JSON string unescaping). Structured JSON array/object content uses `citation.representation: "json"`: parse the selected range as JSON, normalize it with the same deterministic array/object mapping used during inspection, then select `[representationStartOffset, representationEndOffset)` from that normalized text. Verification requires that exact mapping; enclosing or widened JSON ranges are rejected.
-
-Citation offsets are zero-based, half-open UTF-8 byte offsets into the original source file. Read the source as bytes and select `[startOffset, endOffset)` to recover the cited representation.
+Citation offsets are zero-based, half-open UTF-8 byte ranges into the original source file. For plain text, select `[startOffset, endOffset)` from the source bytes to recover the chunk. For JSON/JSONL message content, that range selects the encoded source representation: unescape a JSON string value, or, when `citation.representation` is `"json"`, parse the selected JSON value and select `[representationStartOffset, representationEndOffset)` from its normalized text. For example, if a citation has `startOffset: 12` and `endOffset: 19`, select `sourceBytes.subarray(12, 19)`; apply the JSON decoding step above when applicable. Verification checks this exact mapping and rejects widened JSON ranges.
 
 Think of it as a small loom for long context: feed it local files, get back a plain JSON index another agent, CLI, or editor plugin can trust.
 
