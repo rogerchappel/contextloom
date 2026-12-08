@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { promises as fs } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { inspect, searchManifest, findChunk, verifyManifest } from '../src/index.js';
+import { inspect, searchManifest, findChunk, verifyManifest, loadManifest } from '../src/index.js';
 
 const fixture = path.resolve('fixtures/sample');
 
@@ -117,6 +118,28 @@ test('verify rejects malformed citation offsets', async () => {
     const result = await verifyManifest(malformed);
     assert.equal(result.ok, false);
     assert.ok(result.errors.some((error) => error.includes(`invalid chunk citation offsets: ${first.id}`)));
+  }
+});
+
+test('manifest JSON round-trips and verification rejects tampered manifest content', async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'contextloom-manifest-'));
+  try {
+    const output = path.join(tmp, 'output');
+    const manifest = await inspect({ input: fixture, output });
+    const manifestPath = path.join(output, 'manifest.json');
+    const loaded = await loadManifest(manifestPath);
+    assert.deepEqual(loaded, manifest);
+    assert.equal((await verifyManifest(loaded)).ok, true);
+
+    const chunk = loaded.chunks[0]!;
+    const tampered = { ...loaded, chunks: loaded.chunks.map((item) => item.id === chunk.id ? { ...item, text: `${item.text} altered` } : item) };
+    await fs.writeFile(manifestPath, `${JSON.stringify(tampered)}\n`);
+    const reread = await loadManifest(manifestPath);
+    const result = await verifyManifest(reread);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some((error) => error.includes(`chunk hash mismatch: ${chunk.id}`)));
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
   }
 });
 
