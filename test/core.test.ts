@@ -143,6 +143,22 @@ test('manifest JSON round-trips and verification rejects tampered manifest conte
   }
 });
 
+test('loadManifest rejects manifests missing required top-level fields', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-invalid-'));
+  try {
+    const valid = await inspect({ input: fixture });
+    for (const field of ['generatedAt', 'inputRoot', 'stats']) {
+      const malformed = { ...valid } as Record<string, unknown>;
+      delete malformed[field];
+      const file = path.join(tmp, `${field}.json`);
+      await writeFile(file, JSON.stringify(malformed));
+      await assert.rejects(loadManifest(file), (error: unknown) => error instanceof Error && 'code' in error && error.code === 'INVALID_MANIFEST');
+    }
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
 test('written manifests verify against original sources', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-'));
   try {
