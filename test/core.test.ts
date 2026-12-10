@@ -192,6 +192,23 @@ test('verify reports an orphan alongside chunks checked against valid sources', 
   assert.deepEqual(result.errors, ['orphan chunk chunk-orphan references missing source src-missing']);
 });
 
+test('verify reports duplicate source and chunk identifiers deterministically', async () => {
+  const manifest = await inspect({ input: fixture });
+  const duplicateSource = manifest.sources[0]!;
+  const duplicateChunk = manifest.chunks[0]!;
+  const result = await verifyManifest({
+    ...manifest,
+    sources: [...manifest.sources, duplicateSource],
+    chunks: [...manifest.chunks, duplicateChunk],
+  });
+
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.errors, [
+    `duplicate source id: ${duplicateSource.id}`,
+    `duplicate chunk id: ${duplicateChunk.id}`,
+  ]);
+});
+
 test('inspect excludes a nested output directory on repeated runs', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-nested-output-'));
   try {
