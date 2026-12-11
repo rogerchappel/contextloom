@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { inspect, searchManifest, findChunk, verifyManifest, loadManifest } from '../src/index.js';
+import { listSourceFiles } from '../src/fs.js';
 
 const fixture = path.resolve('fixtures/sample');
 
@@ -30,6 +31,34 @@ test('inspect include patterns filter directory and single-file inputs', async (
     assert.equal((await inspect({ input: tmp, include: [] })).stats.sourceCount, 0);
     assert.equal((await inspect({ input: path.join(tmp, 'notes.md'), include: ['*.md'] })).stats.sourceCount, 1);
     assert.equal((await inspect({ input: path.join(tmp, 'notes.md'), include: ['*.json'] })).stats.sourceCount, 0);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('inspect follows directory symlinks once and avoids cycles', async (t) => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-symlinks-'));
+  const root = path.join(tmp, 'input');
+  const external = path.join(tmp, 'linked');
+  try {
+    await mkdir(root);
+    await mkdir(external);
+    await writeFile(path.join(external, 'linked.md'), '# Linked\n');
+    await writeFile(path.join(root, 'local.md'), '# Local\n');
+    try {
+      await fs.symlink(external, path.join(root, 'alias-one'), 'dir');
+      await fs.symlink(external, path.join(root, 'alias-two'), 'dir');
+      await fs.symlink(root, path.join(external, 'cycle'), 'dir');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EPERM') {
+        t.skip('directory symlinks are unavailable');
+        return;
+      }
+      throw error;
+    }
+
+    const files = await listSourceFiles(root);
+    assert.deepEqual(files, [path.join(root, 'alias-one', 'linked.md'), path.join(root, 'alias-two', 'linked.md'), path.join(root, 'local.md')]);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
