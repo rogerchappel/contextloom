@@ -22,10 +22,20 @@ for (const field of ["name", "version", "bin"]) {
 const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "contextloom-package-smoke-"));
 
 try {
-  const output = execFileSync("npm", ["pack", "--json", "--pack-destination", temporaryDirectory], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  let output;
+  try {
+    output = execFileSync("npm", ["pack", "--json", "--pack-destination", temporaryDirectory], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+      timeout: 120_000,
+      maxBuffer: 10 * 1024 * 1024,
+    });
+  } catch (error) {
+    if (error.code === "ETIMEDOUT") {
+      throw new Error("npm pack timed out after 120 seconds", { cause: error });
+    }
+    throw error;
+  }
 
   const [packument] = JSON.parse(output);
   const packedFiles = new Set(packument.files.map((file) => file.path));
