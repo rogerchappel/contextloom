@@ -18,4 +18,5 @@
 ## Wave 4 — Publish polish
 - [x] Write README examples, safety boundaries, contributing notes, and metadata.
 - [x] Create public GitHub repo rogerchappel/contextloom.
-- [ ] Push main, set description/topics, and best-effort main branch protection (owner/repository administration follow-up; not verified from this checklist).
+- [x] Verify the published `main` branch is available on GitHub (confirmed by the existing `origin/main` reference).
+- [ ] Set repository description/topics and best-effort `main` branch protection (owner-only repository administration; not verified here).
