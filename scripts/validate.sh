@@ -138,7 +138,11 @@ check_dir "scripts"
 printf '\nRunning local project checks where present...\n'
 
 if [ -f "package.json" ]; then
-  if package_manager="$(choose_package_manager)"; then
+  if [ ! -d "node_modules" ]; then
+    fail "project dependencies are not installed (node_modules is missing); run npm ci from the repository root, then rerun bash scripts/validate.sh"
+  elif [ ! -x "node_modules/.bin/tsc" ]; then
+    fail "required local TypeScript compiler is missing (node_modules/.bin/tsc); run npm ci from the repository root, then rerun bash scripts/validate.sh"
+  elif package_manager="$(choose_package_manager)"; then
     note "using package manager: $package_manager"
 
     for script_name in check lint test build smoke; do
