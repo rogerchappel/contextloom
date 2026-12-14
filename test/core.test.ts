@@ -200,6 +200,29 @@ test('written manifests verify against original sources', async () => {
   }
 });
 
+test('verify detects changed and missing temporary sources after indexing', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'contextloom-mutated-source-'));
+  try {
+    const sourcePath = path.join(tmp, 'notes.md');
+    await writeFile(sourcePath, '# Original heading\\nOriginal cited content.\\n');
+    const manifest = await inspect({ input: tmp });
+    assert.equal((await verifyManifest(manifest)).ok, true);
+
+    await writeFile(sourcePath, '# Replaced heading\\nDifferent content.\\n');
+    const changed = await verifyManifest(manifest);
+    assert.equal(changed.ok, false);
+    assert.ok(changed.errors.some((error) => error === 'source hash changed: notes.md'));
+    assert.ok(manifest.chunks.some((chunk) => changed.errors.some((error) => error.includes(chunk.id) && /citation|source hash changed/.test(error))));
+
+    await fs.rm(sourcePath);
+    const missing = await verifyManifest(manifest);
+    assert.equal(missing.ok, false);
+    assert.ok(missing.errors.some((error) => error.startsWith('cannot read source notes.md:')));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
 test('verify rejects chunks when the manifest has no matching sources', async () => {
   const manifest = await inspect({ input: fixture });
   const result = await verifyManifest({ ...manifest, sources: [] });
