@@ -145,11 +145,17 @@ if [ -f "package.json" ]; then
   elif package_manager="$(choose_package_manager)"; then
     note "using package manager: $package_manager"
 
-    for script_name in check lint test build smoke; do
-      if package_script_exists "$script_name"; then
-        run_check "package script: $script_name" run_package_script "$package_manager" "$script_name"
-      fi
-    done
+    # release:check owns the full project verification sequence. Running each
+    # script separately here would repeat builds (including pretest) and smoke.
+    if [ "$package_manager" = "npm" ] && package_script_exists "release:check"; then
+      run_check "package script: release:check" run_package_script "$package_manager" "release:check"
+    else
+      for script_name in check lint test build smoke; do
+        if package_script_exists "$script_name"; then
+          run_check "package script: $script_name" run_package_script "$package_manager" "$script_name"
+        fi
+      done
+    fi
   else
     fail "package.json exists but no supported package manager was found on PATH"
   fi
